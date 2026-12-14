@@ -48,6 +48,7 @@ li.done .ck::before{content:"";position:absolute;left:7.5px;top:4px;width:5px;he
 li.done .tx{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--faint)}
 .due{display:block;font-size:13px;color:var(--dim);margin-top:2px}
 .due .late{color:var(--red)}
+.rep{color:var(--dim)}
 .tag{color:color-mix(in srgb,var(--c) 78%,#fff);font-weight:500}
 .hd{color:var(--dim);font-size:13px;font-weight:600;margin:18px 0 0}
 .dtrow{display:flex;gap:10px;align-items:center}
@@ -186,6 +187,16 @@ function whenLabel(w){
   if(new Date()>=at(w.a,w.at))return"Now · until "+(w.b===w.a?h12(w.bt):dt(w.b,w.bt)).replace(/^(Today|Tomorrow)/,m=>m.toLowerCase());
   return dt(w.a,w.at)+" – "+tail;
 }
+const REPS=[["","Never"],["daily","Daily"],["weekly","Weekly"],["biweekly","Every 2 weeks"],["monthly","Monthly"]];
+const repName=r=>({daily:"daily",weekly:"weekly",biweekly:"every 2 weeks",monthly:"monthly"})[r]||"";
+const ymd=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
+const shift=(d,r)=>{const x=parse(d);
+  if(r==="monthly"){const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+1);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()))}
+  else x.setDate(x.getDate()+(r==="daily"?1:r==="biweekly"?14:7));return ymd(x)};
+// next copy of a repeating task: same weekday/time, never in the past
+function nextOf(t){let a=t.due||todayStr(),b=t.dueEnd||"";
+  do{a=shift(a,t.repeat);if(b)b=shift(b,t.repeat)}while(daysTo(b||a)<0);
+  return{...t,id:uid(),done:false,doneAt:0,due:a,dueEnd:b,created:Date.now()}}
 const tW=t=>({a:t.due||"",at:t.dueTime||"",b:t.dueEnd||"",bt:t.dueEndTime||""});
 const eW=e=>({a:e.date||"",at:e.time||"",b:e.end||"",bt:e.endTime||""});
 const sortKey=w=>(w.a||"9999-99-99")+(w.at||"99:99");
@@ -207,7 +218,7 @@ function render(){
 
 function taskRow(t,showTag){
   const w=tW(t),late=!t.done&&isLate(w),lbl=whenLabel(w);
-  const meta=[showTag?tag(t.list):"",lbl?`<span class="${late?"late":""}">${lbl}</span>`:""].filter(Boolean).join(" · ");
+  const meta=[showTag?tag(t.list):"",lbl?`<span class="${late?"late":""}">${lbl}</span>`:"",t.repeat?`<span class="rep">↻ ${repName(t.repeat)}</span>`:""].filter(Boolean).join(" · ");
   return `<li class="t${t.done?" done":""}" data-id="${t.id}" style="--c:${L(t.list)[2]}">
     <button class="ck" data-act="toggle" aria-label="${t.done?"Mark not done":"Mark done"}"></button>
     <button class="tx" data-act="edit">${esc(t.text)}${meta?`<span class="due">${meta}</span>`:""}</button></li>`;
@@ -260,20 +271,20 @@ function renderEvents(){
 const addText=$("#addText");const NOW={a:"",at:"",b:"",bt:""};let pend={...NOW};
 function syncAdd(){
   $("#go").disabled=!addText.value.trim();
-  $("#dateTag").textContent=pend.a?whenLabel(pend):"";
+  $("#dateTag").textContent=pend.a?whenLabel(pend)+(pend.rep?" ↻":""):"";
   $("#addDate").classList.toggle("on",!!pend.a);
 }
 addText.addEventListener("input",syncAdd);
 $("#addDate").addEventListener("click",()=>{
-  openSheet(`<h2>When</h2>${dateFields("w",pend,"Date")}
+  openSheet(`<h2>When</h2>${dateFields("w",S.tab==="events"?pend:{...pend,rep:pend.rep||""},"Date")}
     <div class="row"><button id="wClr">Clear</button><button class="pri" id="wOk">Done</button></div>`);
   wireDates("w");
   $("#wClr").onclick=()=>{pend={...NOW};closeSheet();syncAdd()};
-  $("#wOk").onclick=()=>{pend=readDates("w");closeSheet();syncAdd();addText.focus()};
+  $("#wOk").onclick=()=>{const rep=readRep("w");pend=readDates("w");if(rep){pend.rep=rep;if(!pend.a)pend.a=todayStr()}closeSheet();syncAdd();addText.focus()};
 });
 function addTo(list,text,w){
   if(list==="events"){openEvent({id:null,title:text,date:w.a,time:w.at,end:w.b,endTime:w.bt,note:""});return}
-  S.tasks.push({id:uid(),list,text,done:false,due:w.a,dueTime:w.at,dueEnd:w.b,dueEndTime:w.bt,created:Date.now()});
+  S.tasks.push({id:uid(),list,text,done:false,due:w.a,dueTime:w.at,dueEnd:w.b,dueEndTime:w.bt,repeat:w.rep||"",created:Date.now()});
   save();render();
 }
 $("#add").addEventListener("submit",e=>{
@@ -304,9 +315,12 @@ $("#list").addEventListener("click",e=>{
   const a=e.target.closest("[data-act]");if(!a)return;
   const id=a.closest("[data-id]")?.dataset.id;
   const act=a.dataset.act;
-  if(act==="toggle"){const t=S.tasks.find(t=>t.id===id);t.done=!t.done;t.doneAt=t.done?Date.now():0;save();
-    if(navigator.vibrate)navigator.vibrate(8);render();
-    if(t.done)toast("Completed",()=>{t.done=false;t.doneAt=0});}
+  if(act==="toggle"){const t=S.tasks.find(t=>t.id===id);t.done=!t.done;t.doneAt=t.done?Date.now():0;
+    let nx=null;
+    if(t.done&&t.repeat&&!t.spawned){nx=nextOf(t);t.spawned=nx.id;S.tasks.push(nx)}
+    save();if(navigator.vibrate)navigator.vibrate(8);render();
+    if(t.done)toast(nx?"Done · next one "+day(nx.due).replace(/^(Today|Tomorrow|Yesterday)$/,m=>m.toLowerCase()):"Completed",
+      ()=>{t.done=false;t.doneAt=0;if(nx){S.tasks=S.tasks.filter(x=>x.id!==nx.id);delete t.spawned}});}
   else if(act==="edit")openTask(S.tasks.find(t=>t.id===id));
   else if(act==="editev")openEvent(S.events.find(x=>x.id===id));
   else if(act==="showdone"){S.showDone=!S.showDone;save();render()}
@@ -329,8 +343,9 @@ function dateFields(k,w,one){const r=!!w.b;
   return `<div class="seg" id="${k}Seg" data-one="${one}"><button type="button" data-m="1" aria-pressed="${!r}">One day</button><button type="button" data-m="2" aria-pressed="${r}">Date range</button></div>
     <div class="f"><span id="${k}AL">${r?"From":one}</span><div class="dtrow"><input type="date" id="${k}A" value="${esc(w.a)}" aria-label="Date">${timeBox(k+"AT",w.at)}</div></div>
     <div class="f" id="${k}BF"${r?"":" hidden"}><span>To</span><div class="dtrow"><input type="date" id="${k}B" value="${esc(w.b)}" aria-label="End date">${timeBox(k+"BT",w.bt)}</div></div>
-    <p class="hint">Time is optional.</p>`}
-function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one;
+    <p class="hint">Time is optional.</p>${w.rep===undefined?"":`<div class="f"><span>Repeat</span><div class="chips" id="${k}Rep">${REPS.map(([v,n])=>`<button type="button" data-r="${v}" aria-pressed="${v===(w.rep||"")}">${n}</button>`).join("")}</div></div>`}`}
+function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one,rp=$("#"+k+"Rep");
+  if(rp)rp.onclick=e=>{const b=e.target.closest("[data-r]");if(!b)return;rp.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   seg.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const r=b.dataset.m==="2";
     seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
     $("#"+k+"BF").hidden=!r;$("#"+k+"AL").textContent=r?"From":one;seg.dataset.r=r?"1":"";};
@@ -338,6 +353,7 @@ function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one;
   for(const id of [k+"AT",k+"BT"]){const inp=$("#"+id),x=$(`[data-clr="${id}"]`);
     inp.addEventListener("input",()=>x.hidden=!inp.value);
     x.onclick=()=>{inp.value="";x.hidden=true}}}
+const readRep=k=>$("#"+k+"Rep [aria-pressed=true]")?.dataset.r||"";
 function readDates(k){
   let a=$("#"+k+"A").value,t=$("#"+k+"AT").value,b=$("#"+k+"B").value,bt=$("#"+k+"BT").value;
   const r=!!$("#"+k+"Seg").dataset.r;
@@ -383,7 +399,7 @@ function openTask(t){
   let list=t.list;
   openSheet(`<h2>Edit task</h2>
     <label class="f"><span>Task</span><input id="eText" value="${esc(t.text)}"></label>
-    ${dateFields("e",tW(t),"Due")}
+    ${dateFields("e",{...tW(t),rep:t.repeat||""},"Due")}
     <div class="chips" id="eList">${TASK_LISTS.map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
     <button class="rem" id="eRem">Remind me</button>
     <div class="row"><button class="del" id="eDel">Delete</button><button class="pri" id="eSave">Save</button></div>`);
@@ -391,7 +407,8 @@ function openTask(t){
   $("#eList").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;list=b.dataset.l;
     $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");
-    Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list});save();closeSheet();render()};
+    const rep=readRep("e");if(rep&&!d.a)d.a=todayStr();
+    Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list,repeat:rep});save();closeSheet();render()};
   $("#eRem").onclick=()=>{const v=$("#eText").value.trim()||t.text;remind(t.id,v,readDates("e"),L(list)[1])};
   $("#eDel").onclick=()=>{const i=S.tasks.indexOf(t);S.tasks.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.tasks.splice(i,0,t))};
 }
@@ -420,7 +437,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.14 · 6. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.14 · 7. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
