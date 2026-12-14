@@ -29,19 +29,33 @@ h1{margin:2px 0 0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing
 nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:2}
 nav::-webkit-scrollbar{display:none}
 nav button{flex:none;height:36px;padding:0 15px;border-radius:18px;color:var(--dim);font-size:15px;font-weight:500;border:1px solid var(--line)}
-nav button[aria-selected=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+nav button::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:1px}
+nav button[aria-selected=true]{background:var(--c);color:var(--fg);border-color:var(--c);font-weight:600}
+nav button[aria-selected=true]::before{background:var(--fg);opacity:.5}
+nav button[aria-selected=true] .n{opacity:.7}
 nav .n{margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}
 main{padding:4px 20px calc(110px + env(safe-area-inset-bottom))}
 ul{list-style:none;margin:0;padding:0}
 li.t{display:flex;align-items:flex-start;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
 .ck{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);margin-top:0;position:relative}
 .ck::after{content:"";position:absolute;inset:-10px}
-li.done .ck{background:var(--ink);border-color:var(--ink)}
+li.done .ck{background:var(--c,#fff);border-color:var(--c,#fff)}
+.ck{border-color:color-mix(in srgb,var(--c,#fff) 55%,#000)}
 li.done .ck::before{content:"";position:absolute;left:7.5px;top:4px;width:5px;height:10px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tx{flex:1;text-align:left;overflow-wrap:anywhere;padding-top:1px}
 li.done .tx{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--faint)}
 .due{display:block;font-size:13px;color:var(--dim);margin-top:2px}
-.due.late{color:var(--red)}
+.due .late{color:var(--red)}
+.tag{color:var(--c);font-weight:500}
+.hd{color:var(--dim);font-size:13px;font-weight:600;margin:18px 0 0}
+.dtrow{display:flex;gap:10px;align-items:center}
+.dtrow input[type=date]{flex:1.1}
+.tm{flex:1;display:flex;align-items:center;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.tm input{flex:1;width:100%}
+.tx0{width:32px;height:32px;border-radius:50%;color:var(--dim);font-size:20px;line-height:1}
+.tx0[hidden]{display:none}
+.chips .dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px}
+h1::after{content:"";display:block;width:28px;height:3px;border-radius:2px;background:var(--acc,#fff);margin-top:8px}
 .sec{display:flex;justify-content:space-between;align-items:center;margin-top:26px;color:var(--dim);font-size:14px;min-height:44px}
 .sec button{color:var(--dim);min-height:44px;padding:0 2px}
 .empty{color:var(--faint);padding:48px 0;text-align:center;font-size:15px}
@@ -78,7 +92,7 @@ li.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-i
 input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
 .chips button{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);color:var(--dim);font-size:15px}
-.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+.chips button[aria-pressed=true]{border-color:var(--c,var(--ink));color:var(--ink)}
 .row{display:flex;gap:10px;margin-top:18px}
 .row button{flex:1;height:50px;border-radius:14px;background:var(--card);font-weight:600;font-size:16px}
 .row .pri{background:var(--ink);color:#000}
@@ -114,7 +128,7 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 </head>
 <body class="boot">
 <header>
-  <div><div id="today"></div><h1 id="title">Personal</h1></div>
+  <div><div id="today"></div><h1 id="title">All</h1></div>
   <button id="more" aria-label="Backup and settings">···</button>
 </header>
 <nav id="tabs" role="tablist"></nav>
@@ -138,7 +152,9 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 
 <script>
 {
-const LISTS=[["personal","Personal"],["life","Life"],["friends","Friends"],["work","Work"],["events","Events"]];
+const LISTS=[["all","All","#ffffff","#000"],["personal","Personal","#0a84ff","#fff"],["life","Life","#30d158","#000"],["friends","Friends","#ff9f0a","#000"],["work","Work","#bf5af2","#fff"],["events","Events","#ff375f","#fff"]];
+const TASK_LISTS=LISTS.filter(l=>l[0]!=="all"&&l[0]!=="events");
+const L=k=>LISTS.find(l=>l[0]===k)||LISTS[1];
 const KEY="ca.v1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -146,64 +162,96 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.tasks)S={tasks:[],events:[],tab:"personal",showDone:false};
+if(!S||!S.tasks)S={tasks:[],events:[],tab:"all",showDone:false};
+if(!L(S.tab)||!LISTS.some(l=>l[0]===S.tab))S.tab="all";
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
-// dates (local, never UTC)
+// dates (local, never UTC). Times are "HH:MM", 24-hour.
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const at=(d,t)=>{const x=parse(d);if(t){const[h,m]=t.split(":").map(Number);x.setHours(h,m)}return x};
 const daysTo=s=>Math.round((parse(s)-parse(todayStr()))/864e5);
 const fmt=(s,opt={month:"short",day:"numeric"})=>parse(s).toLocaleDateString(undefined,{...opt,...(parse(s).getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})});
-const whenLabel=(a,b)=>{if(!b||b<=a)return dueLabel(a);const e=daysTo(b);
-  return e<0?fmt(a)+" – "+fmt(b)+" · overdue":daysTo(a)<=0?"Now · until "+(e===0?"today":e===1?"tomorrow":fmt(b)):fmt(a)+" – "+fmt(b)};
-const dueLabel=s=>{const n=daysTo(s);return n===0?"Today":n===1?"Tomorrow":n===-1?"Yesterday":n<0?fmt(s)+" · overdue":n<7?parse(s).toLocaleDateString(undefined,{weekday:"long"}):fmt(s)};
+const day=s=>{const n=daysTo(s);return n===0?"Today":n===1?"Tomorrow":n===-1?"Yesterday":n>1&&n<7?parse(s).toLocaleDateString(undefined,{weekday:"long"}):fmt(s)};
+const dt=(d,t)=>day(d)+(t?" "+t:"");
+// end moment of a when: last minute of the day unless a time is set
+const endOf=w=>w.b?at(w.b,w.bt||"23:59"):at(w.a,w.at||"23:59");
+const isLate=w=>!!w.a&&new Date()>endOf(w);
+function whenLabel(w){
+  if(!w.a)return"";
+  if(!w.b)return dt(w.a,w.at)+(isLate(w)?" · overdue":"");
+  const tail=w.b===w.a?w.bt:dt(w.b,w.bt);
+  if(isLate(w))return dt(w.a,w.at)+" – "+tail+" · overdue";
+  if(new Date()>=at(w.a,w.at))return"Now · until "+(w.b===w.a?w.bt:dt(w.b,w.bt)).replace(/^(Today|Tomorrow)/,m=>m.toLowerCase());
+  return dt(w.a,w.at)+" – "+tail;
+}
+const tW=t=>({a:t.due||"",at:t.dueTime||"",b:t.dueEnd||"",bt:t.dueEndTime||""});
+const eW=e=>({a:e.date||"",at:e.time||"",b:e.end||"",bt:e.endTime||""});
+const sortKey=w=>(w.a||"9999-99-99")+(w.at||"99:99");
+const upcoming=e=>!isLate(eW(e));
+const tag=k=>`<span class="tag" style="--c:${L(k)[2]}">${L(k)[1]}</span>`;
 
 function render(){
   $("#today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
   const tab=S.tab;
-  $("#title").textContent=LISTS.find(l=>l[0]===tab)[1];
-  $("#tabs").innerHTML=LISTS.map(([k,n])=>{
-    const c=k==="events"?S.events.filter(e=>daysTo(e.end||e.date)>=0).length:S.tasks.filter(t=>t.list===k&&!t.done).length;
-    return `<button role="tab" data-tab="${k}" aria-selected="${k===tab}">${n}${c?`<span class="n">${c}</span>`:""}</button>`}).join("");
-  $("#addText").placeholder=tab==="events"?"Add an event":"Add to "+LISTS.find(l=>l[0]===tab)[1].toLowerCase();
-  tab==="events"?renderEvents():renderTasks(tab);
-  if(tab!=="events"){
-    const nx=[...S.events].filter(e=>daysTo(e.end||e.date)>=0).sort((a,b)=>a.date<b.date?-1:1)[0];
+  $("#title").textContent=L(tab)[1];
+  document.documentElement.style.setProperty("--acc",L(tab)[2]);
+  $("#tabs").innerHTML=LISTS.map(([k,n,c,fg])=>{
+    const cnt=k==="events"?S.events.filter(upcoming).length:S.tasks.filter(t=>(k==="all"||t.list===k)&&!t.done).length;
+    return `<button role="tab" data-tab="${k}" aria-selected="${k===tab}" style="--c:${c};--fg:${fg}">${n}${cnt?`<span class="n">${cnt}</span>`:""}</button>`}).join("");
+  $("#addText").placeholder=tab==="events"?"Add an event":tab==="all"?"Add something":"Add to "+L(tab)[1].toLowerCase();
+  tab==="events"?renderEvents():tab==="all"?renderAll():renderTasks(tab);
+  if(tab!=="events"&&tab!=="all"){
+    const nx=S.events.filter(upcoming).sort((a,b)=>sortKey(eW(a))<sortKey(eW(b))?-1:1)[0];
     if(nx){const n=daysTo(nx.date);
       $("#list").insertAdjacentHTML("afterbegin",`<button id="next" data-act="gonext"><b>${esc(nx.title)}</b><span>${n<=0?"Now":n===1?"Tomorrow":"in "+n+" days"}</span></button>`)}
   }
   syncAdd();
 }
 
-function taskRow(t){
-  const late=t.due&&!t.done&&daysTo(t.dueEnd||t.due)<0;
-  return `<li class="t${t.done?" done":""}" data-id="${t.id}">
+function taskRow(t,showTag){
+  const w=tW(t),late=!t.done&&isLate(w),lbl=whenLabel(w);
+  const meta=[showTag?tag(t.list):"",lbl?`<span class="${late?"late":""}">${lbl}</span>`:""].filter(Boolean).join(" · ");
+  return `<li class="t${t.done?" done":""}" data-id="${t.id}" style="--c:${L(t.list)[2]}">
     <button class="ck" data-act="toggle" aria-label="${t.done?"Mark not done":"Mark done"}"></button>
-    <button class="tx" data-act="edit">${esc(t.text)}${t.due?`<span class="due${late?" late":""}">${whenLabel(t.due,t.dueEnd)}</span>`:""}</button></li>`;
+    <button class="tx" data-act="edit">${esc(t.text)}${meta?`<span class="due">${meta}</span>`:""}</button></li>`;
+}
+const byWhen=(a,b)=>{const x=sortKey(tW(a)),y=sortKey(tW(b));return x<y?-1:x>y?1:a.created-b.created};
+function doneBlock(done,showTag){
+  if(!done.length)return"";
+  let h=`<div class="sec"><button data-act="showdone">${S.showDone?"Hide":"Show"} completed (${done.length})</button>${S.showDone?`<button data-act="cleardone">Clear</button>`:""}</div>`;
+  if(S.showDone)h+=`<ul>${done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).map(t=>taskRow(t,showTag)).join("")}</ul>`;
+  return h;
 }
 function renderTasks(k){
   const all=S.tasks.filter(t=>t.list===k);
-  const open=all.filter(t=>!t.done).sort((a,b)=>(a.due||"9999")<(b.due||"9999")?-1:(a.due||"9999")>(b.due||"9999")?1:a.created-b.created);
-  const done=all.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
-  let h=open.length?`<ul>${open.map(taskRow).join("")}</ul>`:`<div class="empty">${done.length?"All done.":"Nothing here yet."}</div>`;
-  if(done.length){
-    h+=`<div class="sec"><button data-act="showdone">${S.showDone?"Hide":"Show"} completed (${done.length})</button>${S.showDone?`<button data-act="cleardone">Clear</button>`:""}</div>`;
-    if(S.showDone)h+=`<ul>${done.map(taskRow).join("")}</ul>`;
-  }
-  $("#list").innerHTML=h;
+  const open=all.filter(t=>!t.done).sort(byWhen),done=all.filter(t=>t.done);
+  $("#list").innerHTML=(open.length?`<ul>${open.map(t=>taskRow(t)).join("")}</ul>`:`<div class="empty">${done.length?"All done.":"Nothing here yet."}</div>`)+doneBlock(done);
 }
-function evRow(e,next){
-  const n=daysTo(e.date),endN=e.end?daysTo(e.end):n;
-  const past=endN<0,now=n<=0&&endN>=0;
-  const cd=now?`<strong>Now</strong><span>${e.end&&endN>0?endN+" day"+(endN>1?"s":"")+" left":"today"}</span>`
-    :past?`<strong>${-endN}</strong><span>days ago</span>`:`<strong>${n}</strong><span>${n===1?"day":"days"}</span>`;
-  const range=fmt(e.date,{weekday:"short",month:"short",day:"numeric"})+(e.end&&e.end!==e.date?" – "+fmt(e.end,{weekday:"short",month:"short",day:"numeric"}):"");
+function renderAll(){
+  const open=S.tasks.filter(t=>!t.done).sort(byWhen),done=S.tasks.filter(t=>t.done);
+  const ev=S.events.filter(upcoming).sort((a,b)=>sortKey(eW(a))<sortKey(eW(b))?-1:1);
+  let h="";
+  if(ev.length)h+=`<div class="hd">Upcoming events</div><ul>${ev.map((e,i)=>evRow(e,i===0,true)).join("")}</ul>`;
+  h+=open.length?`${ev.length?`<div class="hd">Tasks</div>`:""}<ul>${open.map(t=>taskRow(t,true)).join("")}</ul>`
+    :`<div class="empty">${S.tasks.length||S.events.length?"All caught up.":"Everything you add shows up here."}</div>`;
+  $("#list").innerHTML=h+doneBlock(done,true);
+}
+function evRow(e,next,showTag){
+  const w=eW(e),n=daysTo(e.date),endN=e.end?daysTo(e.end):n;
+  const past=isLate(w),now=!past&&new Date()>=at(e.date,e.time);
+  const cd=now?`<strong>Now</strong><span>${e.end&&endN>0?endN+" day"+(endN>1?"s":"")+" left":e.endTime?"until "+e.endTime:"today"}</span>`
+    :past?`<strong>${Math.max(1,-endN)}</strong><span>${-endN<=1?"day ago":"days ago"}</span>`
+    :n===0?`<strong>${e.time||"Today"}</strong><span>${e.time?"today":""}</span>`
+    :`<strong>${n}</strong><span>${n===1?"day":"days"}</span>`;
+  const D=(d,t)=>fmt(d,{weekday:"short",month:"short",day:"numeric"})+(t?" "+t:"");
+  const range=D(e.date,e.time)+(e.end&&e.end!==e.date?" – "+D(e.end,e.endTime):e.endTime?" – "+e.endTime:"");
   return `<li class="ev${past?" past":""}${next?" next":""}" data-id="${e.id}" data-act="editev" tabindex="0">
-    <b>${esc(e.title)}</b><small>${range}</small><div class="cd">${cd}</div>${e.note?`<p>${esc(e.note)}</p>`:""}</li>`;
+    <b>${esc(e.title)}</b><small>${showTag?tag("events")+" · ":""}${range}</small><div class="cd">${cd}</div>${e.note?`<p>${esc(e.note)}</p>`:""}</li>`;
 }
 function renderEvents(){
-  const ev=[...S.events].sort((a,b)=>a.date<b.date?-1:1);
-  const up=ev.filter(e=>daysTo(e.end||e.date)>=0),past=ev.filter(e=>daysTo(e.end||e.date)<0).reverse();
+  const ev=[...S.events].sort((a,b)=>sortKey(eW(a))<sortKey(eW(b))?-1:1);
+  const up=ev.filter(upcoming),past=ev.filter(e=>!upcoming(e)).reverse();
   let h=up.length?`<ul>${up.map((e,i)=>evRow(e,i===0)).join("")}</ul>`:`<div class="empty">No upcoming events.<br>Trips, birthdays, big days go here.</div>`;
   if(past.length){
     h+=`<div class="sec"><button data-act="showdone">${S.showDone?"Hide":"Show"} past (${past.length})</button></div>`;
@@ -213,31 +261,41 @@ function renderEvents(){
 }
 
 // add bar
-const addText=$("#addText");let pend={a:"",b:""};
+const addText=$("#addText");const NOW={a:"",at:"",b:"",bt:""};let pend={...NOW};
 function syncAdd(){
   $("#go").disabled=!addText.value.trim();
-  $("#dateTag").textContent=pend.a?whenLabel(pend.a,pend.b):"";
+  $("#dateTag").textContent=pend.a?whenLabel(pend):"";
   $("#addDate").classList.toggle("on",!!pend.a);
 }
 addText.addEventListener("input",syncAdd);
 $("#addDate").addEventListener("click",()=>{
-  openSheet(`<h2>When</h2>${dateFields("w",pend.a,pend.b,"Date")}
+  openSheet(`<h2>When</h2>${dateFields("w",pend,"Date")}
     <div class="row"><button id="wClr">Clear</button><button class="pri" id="wOk">Done</button></div>`);
   wireDates("w");
-  $("#wClr").onclick=()=>{pend={a:"",b:""};closeSheet();syncAdd()};
+  $("#wClr").onclick=()=>{pend={...NOW};closeSheet();syncAdd()};
   $("#wOk").onclick=()=>{pend=readDates("w");closeSheet();syncAdd();addText.focus()};
 });
+function addTo(list,text,w){
+  if(list==="events"){openEvent({id:null,title:text,date:w.a,time:w.at,end:w.b,endTime:w.bt,note:""});return}
+  S.tasks.push({id:uid(),list,text,done:false,due:w.a,dueTime:w.at,dueEnd:w.b,dueEndTime:w.bt,created:Date.now()});
+  save();render();
+}
 $("#add").addEventListener("submit",e=>{
   e.preventDefault();
   const text=addText.value.trim();if(!text)return;
-  if(S.tab==="events"){
-    const d=pend;addText.value="";pend={a:"",b:""};syncAdd();addText.blur();
-    openEvent({id:null,title:text,date:d.a,end:d.b,note:""});return;
+  const w=pend;addText.value="";pend={...NOW};syncAdd();
+  if(S.tab==="all"){
+    addText.blur();
+    openSheet(`<h2>Add to which list?</h2><p class="hint" style="margin:0">${esc(text)}</p>
+      <div class="chips" id="pick">${LISTS.filter(l=>l[0]!=="all").map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot">${n}</button>`).join("")}</div>`);
+    $("#pick").onclick=ev=>{const b=ev.target.closest("[data-l]");if(!b)return;closeSheet();addTo(b.dataset.l,text,w);
+      if(b.dataset.l!=="events")toast("Added to "+L(b.dataset.l)[1])};
+    return;
   }
-  S.tasks.push({id:uid(),list:S.tab,text,done:false,due:pend.a,dueEnd:pend.b,created:Date.now()});
-  addText.value="";pend={a:"",b:""};save();render();
+  if(S.tab==="events")addText.blur();
+  addTo(S.tab,text,w);
 });
-// keep focus for rapid entry, except events
+// keep focus for rapid entry
 $("#go").addEventListener("mousedown",e=>e.preventDefault());
 
 // list interactions
@@ -258,8 +316,9 @@ $("#list").addEventListener("click",e=>{
   else if(act==="gonext"){S.tab="events";S.showDone=false;save();render();window.scrollTo(0,0)}
   else if(act==="showdone"){S.showDone=!S.showDone;save();render()}
   else if(act==="cleardone"){
-    const gone=S.tasks.filter(t=>t.list===S.tab&&t.done);
-    S.tasks=S.tasks.filter(t=>!(t.list===S.tab&&t.done));save();render();
+    const hit=t=>t.done&&(S.tab==="all"||t.list===S.tab);
+    const gone=S.tasks.filter(hit);
+    S.tasks=S.tasks.filter(t=>!hit(t));save();render();
     toast(`Cleared ${gone.length}`,()=>S.tasks.push(...gone));
   }
 });
@@ -270,36 +329,48 @@ function openSheet(html){$("#sheetBody").innerHTML=html;document.body.classList.
 function closeSheet(){document.body.classList.remove("open");document.activeElement?.blur()}
 $("#scrim").addEventListener("click",closeSheet);
 
-function dateFields(k,a,b,one){const r=!!b;
+const timeBox=(id,v)=>`<div class="tm"><input type="time" id="${id}" value="${esc(v)}" aria-label="Time (24-hour)"><button type="button" class="tx0" data-clr="${id}" aria-label="Clear time"${v?"":" hidden"}>×</button></div>`;
+function dateFields(k,w,one){const r=!!w.b;
   return `<div class="seg" id="${k}Seg" data-one="${one}"><button type="button" data-m="1" aria-pressed="${!r}">One day</button><button type="button" data-m="2" aria-pressed="${r}">Date range</button></div>
-    <label class="f"><span id="${k}AL">${r?"From":one}</span><input type="date" id="${k}A" value="${esc(a)}"></label>
-    <label class="f" id="${k}BF"${r?"":" hidden"}><span>To</span><input type="date" id="${k}B" value="${esc(b)}"></label>`}
+    <div class="f"><span id="${k}AL">${r?"From":one}</span><div class="dtrow"><input type="date" id="${k}A" value="${esc(w.a)}" aria-label="Date">${timeBox(k+"AT",w.at)}</div></div>
+    <div class="f" id="${k}BF"${r?"":" hidden"}><span>To</span><div class="dtrow"><input type="date" id="${k}B" value="${esc(w.b)}" aria-label="End date">${timeBox(k+"BT",w.bt)}</div></div>
+    <p class="hint">Time is optional and shows in 24-hour format.</p>`}
 function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one;
   seg.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const r=b.dataset.m==="2";
     seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
     $("#"+k+"BF").hidden=!r;$("#"+k+"AL").textContent=r?"From":one;seg.dataset.r=r?"1":"";};
-  seg.dataset.r=$("#"+k+"BF").hidden?"":"1";}
-function readDates(k){const a=$("#"+k+"A").value,b=$("#"+k+"B").value;
-  if(!a)return{a:b,b:""};
-  return{a,b:$("#"+k+"Seg").dataset.r&&b&&b>a?b:""}}
+  seg.dataset.r=$("#"+k+"BF").hidden?"":"1";
+  for(const id of [k+"AT",k+"BT"]){const inp=$("#"+id),x=$(`[data-clr="${id}"]`);
+    inp.addEventListener("input",()=>x.hidden=!inp.value);
+    x.onclick=()=>{inp.value="";x.hidden=true}}}
+function readDates(k){
+  let a=$("#"+k+"A").value,t=$("#"+k+"AT").value,b=$("#"+k+"B").value,bt=$("#"+k+"BT").value;
+  const r=!!$("#"+k+"Seg").dataset.r;
+  if(!r){b="";bt=""}
+  if(!a&&b){a=b;t=bt;b="";bt=""}
+  if(!a)return{...NOW};
+  if(b&&(b<a||(b===a&&(!bt||(t&&bt<=t))))){b="";bt=""}
+  return{a,at:t,b,bt};
+}
 function openTask(t){
   let list=t.list;
   openSheet(`<h2>Edit task</h2>
     <label class="f"><span>Task</span><input id="eText" value="${esc(t.text)}"></label>
-    ${dateFields("e",t.due,t.dueEnd,"Due")}
-    <div class="chips" id="eList">${LISTS.filter(l=>l[0]!=="events").map(([k,n])=>`<button data-l="${k}" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
+    ${dateFields("e",tW(t),"Due")}
+    <div class="chips" id="eList">${TASK_LISTS.map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
     <div class="row"><button class="del" id="eDel">Delete</button><button class="pri" id="eSave">Save</button></div>`);
   wireDates("e");
   $("#eList").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;list=b.dataset.l;
     $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
-  $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");t.due=d.a;t.dueEnd=d.b;t.list=list;save();closeSheet();render()};
+  $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");
+    Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list});save();closeSheet();render()};
   $("#eDel").onclick=()=>{const i=S.tasks.indexOf(t);S.tasks.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.tasks.splice(i,0,t))};
 }
 function openEvent(ev){
   const isNew=!ev.id;
   openSheet(`<h2>${isNew?"New event":"Edit event"}</h2>
     <label class="f"><span>What</span><input id="vT" value="${esc(ev.title)}" placeholder="Trip to Tokyo"></label>
-    ${dateFields("v",ev.date,ev.end,"Date")}
+    ${dateFields("v",eW(ev),"Date")}
     <label class="f"><span>Notes</span><textarea id="vN" placeholder="Flight, hotel, things to pack">${esc(ev.note)}</textarea></label>
     <p class="hint" id="vErr"></p>
     <div class="row">${isNew?`<button id="vX">Cancel</button>`:`<button class="del" id="vDel">Delete</button>`}<button class="pri" id="vS">Save</button></div>`);
@@ -307,7 +378,7 @@ function openEvent(ev){
   $("#vS").onclick=()=>{
     const title=$("#vT").value.trim(),d=readDates("v");
     if(!title||!d.a){$("#vErr").textContent="Add a name and a date.";return}
-    Object.assign(ev,{title,date:d.a,end:d.b,note:$("#vN").value.trim()});
+    Object.assign(ev,{title,date:d.a,time:d.at,end:d.b,endTime:d.bt,note:$("#vN").value.trim()});
     if(isNew){ev.id=uid();S.events.push(ev)}
     save();closeSheet();render();
   };
