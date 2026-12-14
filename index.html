@@ -62,7 +62,6 @@ li.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-i
 #add input::placeholder{color:var(--dim)}
 #addDate{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--dim);position:relative}
 #addDate.on{color:var(--ink)}
-#addDate input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
 #go{width:40px;height:40px;border-radius:50%;background:var(--ink);color:#000;display:grid;place-items:center;font-size:22px;font-weight:500}
 #go:disabled{background:var(--faint);color:#000}
 #dateTag{font-size:13px;color:var(--dim);white-space:nowrap}
@@ -88,6 +87,11 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1c1c1e;border-radius:14px;padding:0 6px 0 16px;display:flex;align-items:center;gap:8px;font-size:15px;opacity:0;pointer-events:none;transition:.2s;z-index:8;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{font-weight:600;min-height:44px;padding:0 12px}
+/* one day / range */
+.seg{display:flex;background:var(--card);border-radius:10px;padding:3px;margin:12px 0 4px}
+.seg button{flex:1;height:38px;border-radius:8px;color:var(--dim);font-size:15px;font-weight:500}
+.seg button[aria-pressed=true]{background:#2c2c2e;color:var(--ink)}
+.f[hidden]{display:none}
 /* next-event banner */
 #next{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:6px 0 8px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-size:15px}
 #next b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -121,10 +125,9 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
   <form id="add" autocomplete="off">
     <input type="text" id="addText" placeholder="Add a task" enterkeyhint="done" aria-label="New item">
     <span id="dateTag"></span>
-    <label id="addDate" aria-label="Due date">
+    <button type="button" id="addDate" aria-label="Pick a date or date range">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
-      <input type="date" id="addDue">
-    </label>
+    </button>
     <button id="go" type="submit" aria-label="Add" disabled>+</button>
   </form>
 </div>
@@ -151,6 +154,8 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMo
 const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
 const daysTo=s=>Math.round((parse(s)-parse(todayStr()))/864e5);
 const fmt=(s,opt={month:"short",day:"numeric"})=>parse(s).toLocaleDateString(undefined,{...opt,...(parse(s).getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})});
+const whenLabel=(a,b)=>{if(!b||b<=a)return dueLabel(a);const e=daysTo(b);
+  return e<0?fmt(a)+" – "+fmt(b)+" · overdue":daysTo(a)<=0?"Now · until "+(e===0?"today":e===1?"tomorrow":fmt(b)):fmt(a)+" – "+fmt(b)};
 const dueLabel=s=>{const n=daysTo(s);return n===0?"Today":n===1?"Tomorrow":n===-1?"Yesterday":n<0?fmt(s)+" · overdue":n<7?parse(s).toLocaleDateString(undefined,{weekday:"long"}):fmt(s)};
 
 function render(){
@@ -171,10 +176,10 @@ function render(){
 }
 
 function taskRow(t){
-  const late=t.due&&!t.done&&daysTo(t.due)<0;
+  const late=t.due&&!t.done&&daysTo(t.dueEnd||t.due)<0;
   return `<li class="t${t.done?" done":""}" data-id="${t.id}">
     <button class="ck" data-act="toggle" aria-label="${t.done?"Mark not done":"Mark done"}"></button>
-    <button class="tx" data-act="edit">${esc(t.text)}${t.due?`<span class="due${late?" late":""}">${dueLabel(t.due)}</span>`:""}</button></li>`;
+    <button class="tx" data-act="edit">${esc(t.text)}${t.due?`<span class="due${late?" late":""}">${whenLabel(t.due,t.dueEnd)}</span>`:""}</button></li>`;
 }
 function renderTasks(k){
   const all=S.tasks.filter(t=>t.list===k);
@@ -208,23 +213,29 @@ function renderEvents(){
 }
 
 // add bar
-const addText=$("#addText"),addDue=$("#addDue");
+const addText=$("#addText");let pend={a:"",b:""};
 function syncAdd(){
   $("#go").disabled=!addText.value.trim();
-  $("#dateTag").textContent=addDue.value?dueLabel(addDue.value):"";
-  $("#addDate").classList.toggle("on",!!addDue.value);
+  $("#dateTag").textContent=pend.a?whenLabel(pend.a,pend.b):"";
+  $("#addDate").classList.toggle("on",!!pend.a);
 }
 addText.addEventListener("input",syncAdd);
-addDue.addEventListener("change",syncAdd);
+$("#addDate").addEventListener("click",()=>{
+  openSheet(`<h2>When</h2>${dateFields("w",pend.a,pend.b,"Date")}
+    <div class="row"><button id="wClr">Clear</button><button class="pri" id="wOk">Done</button></div>`);
+  wireDates("w");
+  $("#wClr").onclick=()=>{pend={a:"",b:""};closeSheet();syncAdd()};
+  $("#wOk").onclick=()=>{pend=readDates("w");closeSheet();syncAdd();addText.focus()};
+});
 $("#add").addEventListener("submit",e=>{
   e.preventDefault();
   const text=addText.value.trim();if(!text)return;
   if(S.tab==="events"){
-    const d=addDue.value||"";addText.value="";addDue.value="";syncAdd();addText.blur();
-    openEvent({id:null,title:text,date:d,end:"",note:""});return;
+    const d=pend;addText.value="";pend={a:"",b:""};syncAdd();addText.blur();
+    openEvent({id:null,title:text,date:d.a,end:d.b,note:""});return;
   }
-  S.tasks.push({id:uid(),list:S.tab,text,done:false,due:addDue.value||"",created:Date.now()});
-  addText.value="";addDue.value="";save();render();
+  S.tasks.push({id:uid(),list:S.tab,text,done:false,due:pend.a,dueEnd:pend.b,created:Date.now()});
+  addText.value="";pend={a:"",b:""};save();render();
 });
 // keep focus for rapid entry, except events
 $("#go").addEventListener("mousedown",e=>e.preventDefault());
@@ -259,31 +270,44 @@ function openSheet(html){$("#sheetBody").innerHTML=html;document.body.classList.
 function closeSheet(){document.body.classList.remove("open");document.activeElement?.blur()}
 $("#scrim").addEventListener("click",closeSheet);
 
+function dateFields(k,a,b,one){const r=!!b;
+  return `<div class="seg" id="${k}Seg" data-one="${one}"><button type="button" data-m="1" aria-pressed="${!r}">One day</button><button type="button" data-m="2" aria-pressed="${r}">Date range</button></div>
+    <label class="f"><span id="${k}AL">${r?"From":one}</span><input type="date" id="${k}A" value="${esc(a)}"></label>
+    <label class="f" id="${k}BF"${r?"":" hidden"}><span>To</span><input type="date" id="${k}B" value="${esc(b)}"></label>`}
+function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one;
+  seg.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const r=b.dataset.m==="2";
+    seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    $("#"+k+"BF").hidden=!r;$("#"+k+"AL").textContent=r?"From":one;seg.dataset.r=r?"1":"";};
+  seg.dataset.r=$("#"+k+"BF").hidden?"":"1";}
+function readDates(k){const a=$("#"+k+"A").value,b=$("#"+k+"B").value;
+  if(!a)return{a:b,b:""};
+  return{a,b:$("#"+k+"Seg").dataset.r&&b&&b>a?b:""}}
 function openTask(t){
   let list=t.list;
   openSheet(`<h2>Edit task</h2>
     <label class="f"><span>Task</span><input id="eText" value="${esc(t.text)}"></label>
-    <label class="f"><span>Due</span><input type="date" id="eDue" value="${esc(t.due)}"></label>
+    ${dateFields("e",t.due,t.dueEnd,"Due")}
     <div class="chips" id="eList">${LISTS.filter(l=>l[0]!=="events").map(([k,n])=>`<button data-l="${k}" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
     <div class="row"><button class="del" id="eDel">Delete</button><button class="pri" id="eSave">Save</button></div>`);
+  wireDates("e");
   $("#eList").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;list=b.dataset.l;
     $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
-  $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;t.due=$("#eDue").value;t.list=list;save();closeSheet();render()};
+  $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");t.due=d.a;t.dueEnd=d.b;t.list=list;save();closeSheet();render()};
   $("#eDel").onclick=()=>{const i=S.tasks.indexOf(t);S.tasks.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.tasks.splice(i,0,t))};
 }
 function openEvent(ev){
   const isNew=!ev.id;
   openSheet(`<h2>${isNew?"New event":"Edit event"}</h2>
     <label class="f"><span>What</span><input id="vT" value="${esc(ev.title)}" placeholder="Trip to Tokyo"></label>
-    <label class="f"><span>Starts</span><input type="date" id="vD" value="${esc(ev.date)}"></label>
-    <label class="f"><span>Ends (optional)</span><input type="date" id="vE" value="${esc(ev.end)}"></label>
+    ${dateFields("v",ev.date,ev.end,"Date")}
     <label class="f"><span>Notes</span><textarea id="vN" placeholder="Flight, hotel, things to pack">${esc(ev.note)}</textarea></label>
     <p class="hint" id="vErr"></p>
     <div class="row">${isNew?`<button id="vX">Cancel</button>`:`<button class="del" id="vDel">Delete</button>`}<button class="pri" id="vS">Save</button></div>`);
+  wireDates("v");
   $("#vS").onclick=()=>{
-    const title=$("#vT").value.trim(),date=$("#vD").value,end=$("#vE").value;
-    if(!title||!date){$("#vErr").textContent="Add a name and a start date.";return}
-    Object.assign(ev,{title,date,end:end&&end>date?end:"",note:$("#vN").value.trim()});
+    const title=$("#vT").value.trim(),d=readDates("v");
+    if(!title||!d.a){$("#vErr").textContent="Add a name and a date.";return}
+    Object.assign(ev,{title,date:d.a,end:d.b,note:$("#vN").value.trim()});
     if(isNew){ev.id=uid();S.events.push(ev)}
     save();closeSheet();render();
   };
