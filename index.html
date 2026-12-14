@@ -46,7 +46,7 @@ li.done .ck::before{content:"";position:absolute;left:7.5px;top:4px;width:5px;he
 li.done .tx{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--faint)}
 .due{display:block;font-size:13px;color:var(--dim);margin-top:2px}
 .due .late{color:var(--red)}
-.tag{color:var(--c);font-weight:500}
+.tag{color:color-mix(in srgb,var(--c) 78%,#fff);font-weight:500}
 .hd{color:var(--dim);font-size:13px;font-weight:600;margin:18px 0 0}
 .dtrow{display:flex;gap:10px;align-items:center}
 .dtrow input[type=date]{flex:1.1}
@@ -106,10 +106,6 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .seg button{flex:1;height:38px;border-radius:8px;color:var(--dim);font-size:15px;font-weight:500}
 .seg button[aria-pressed=true]{background:#2c2c2e;color:var(--ink)}
 .f[hidden]{display:none}
-/* next-event banner */
-#next{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:6px 0 8px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-size:15px}
-#next b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#next span{color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* launch animation */
 #splash{position:fixed;inset:0;background:#000;z-index:50;display:grid;place-items:center;animation:sOut .45s cubic-bezier(.6,0,.2,1) 1.15s forwards}
 #splash svg{width:min(56vw,260px);overflow:visible;animation:sZoom .45s cubic-bezier(.6,0,.2,1) 1.15s forwards}
@@ -152,7 +148,7 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 
 <script>
 {
-const LISTS=[["all","All","#ffffff","#000"],["personal","Personal","#0a84ff","#fff"],["life","Life","#30d158","#000"],["friends","Friends","#ff9f0a","#000"],["work","Work","#bf5af2","#fff"],["events","Events","#ff375f","#fff"]];
+const LISTS=[["all","All","#ffc78f","#000"],["personal","Personal","#ffa040","#000"],["life","Life","#ff7a1f","#000"],["friends","Friends","#ff5533","#000"],["work","Work","#e8302f","#fff"],["events","Events","#b81d2a","#fff"]];
 const TASK_LISTS=LISTS.filter(l=>l[0]!=="all"&&l[0]!=="events");
 const L=k=>LISTS.find(l=>l[0]===k)||LISTS[1];
 const KEY="ca.v1";
@@ -173,16 +169,17 @@ const at=(d,t)=>{const x=parse(d);if(t){const[h,m]=t.split(":").map(Number);x.se
 const daysTo=s=>Math.round((parse(s)-parse(todayStr()))/864e5);
 const fmt=(s,opt={month:"short",day:"numeric"})=>parse(s).toLocaleDateString(undefined,{...opt,...(parse(s).getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})});
 const day=s=>{const n=daysTo(s);return n===0?"Today":n===1?"Tomorrow":n===-1?"Yesterday":n>1&&n<7?parse(s).toLocaleDateString(undefined,{weekday:"long"}):fmt(s)};
-const dt=(d,t)=>day(d)+(t?" "+t:"");
+const h12=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);return(h%12||12)+(m?":"+String(m).padStart(2,"0"):"")+(h<12?"am":"pm")};
+const dt=(d,t)=>day(d)+(t?" "+h12(t):"");
 // end moment of a when: last minute of the day unless a time is set
 const endOf=w=>w.b?at(w.b,w.bt||"23:59"):at(w.a,w.at||"23:59");
 const isLate=w=>!!w.a&&new Date()>endOf(w);
 function whenLabel(w){
   if(!w.a)return"";
   if(!w.b)return dt(w.a,w.at)+(isLate(w)?" · overdue":"");
-  const tail=w.b===w.a?w.bt:dt(w.b,w.bt);
+  const tail=w.b===w.a?h12(w.bt):dt(w.b,w.bt);
   if(isLate(w))return dt(w.a,w.at)+" – "+tail+" · overdue";
-  if(new Date()>=at(w.a,w.at))return"Now · until "+(w.b===w.a?w.bt:dt(w.b,w.bt)).replace(/^(Today|Tomorrow)/,m=>m.toLowerCase());
+  if(new Date()>=at(w.a,w.at))return"Now · until "+(w.b===w.a?h12(w.bt):dt(w.b,w.bt)).replace(/^(Today|Tomorrow)/,m=>m.toLowerCase());
   return dt(w.a,w.at)+" – "+tail;
 }
 const tW=t=>({a:t.due||"",at:t.dueTime||"",b:t.dueEnd||"",bt:t.dueEndTime||""});
@@ -201,11 +198,6 @@ function render(){
     return `<button role="tab" data-tab="${k}" aria-selected="${k===tab}" style="--c:${c};--fg:${fg}">${n}${cnt?`<span class="n">${cnt}</span>`:""}</button>`}).join("");
   $("#addText").placeholder=tab==="events"?"Add an event":tab==="all"?"Add something":"Add to "+L(tab)[1].toLowerCase();
   tab==="events"?renderEvents():tab==="all"?renderAll():renderTasks(tab);
-  if(tab!=="events"&&tab!=="all"){
-    const nx=S.events.filter(upcoming).sort((a,b)=>sortKey(eW(a))<sortKey(eW(b))?-1:1)[0];
-    if(nx){const n=daysTo(nx.date);
-      $("#list").insertAdjacentHTML("afterbegin",`<button id="next" data-act="gonext"><b>${esc(nx.title)}</b><span>${n<=0?"Now":n===1?"Tomorrow":"in "+n+" days"}</span></button>`)}
-  }
   syncAdd();
 }
 
@@ -240,12 +232,12 @@ function renderAll(){
 function evRow(e,next,showTag){
   const w=eW(e),n=daysTo(e.date),endN=e.end?daysTo(e.end):n;
   const past=isLate(w),now=!past&&new Date()>=at(e.date,e.time);
-  const cd=now?`<strong>Now</strong><span>${e.end&&endN>0?endN+" day"+(endN>1?"s":"")+" left":e.endTime?"until "+e.endTime:"today"}</span>`
+  const cd=now?`<strong>Now</strong><span>${e.end&&endN>0?endN+" day"+(endN>1?"s":"")+" left":e.endTime?"until "+h12(e.endTime):"today"}</span>`
     :past?`<strong>${Math.max(1,-endN)}</strong><span>${-endN<=1?"day ago":"days ago"}</span>`
-    :n===0?`<strong>${e.time||"Today"}</strong><span>${e.time?"today":""}</span>`
+    :n===0?`<strong>${e.time?h12(e.time):"Today"}</strong><span>${e.time?"today":""}</span>`
     :`<strong>${n}</strong><span>${n===1?"day":"days"}</span>`;
-  const D=(d,t)=>fmt(d,{weekday:"short",month:"short",day:"numeric"})+(t?" "+t:"");
-  const range=D(e.date,e.time)+(e.end&&e.end!==e.date?" – "+D(e.end,e.endTime):e.endTime?" – "+e.endTime:"");
+  const D=(d,t)=>fmt(d,{weekday:"short",month:"short",day:"numeric"})+(t?" "+h12(t):"");
+  const range=D(e.date,e.time)+(e.end&&e.end!==e.date?" – "+D(e.end,e.endTime):e.endTime?" – "+h12(e.endTime):"");
   return `<li class="ev${past?" past":""}${next?" next":""}" data-id="${e.id}" data-act="editev" tabindex="0">
     <b>${esc(e.title)}</b><small>${showTag?tag("events")+" · ":""}${range}</small><div class="cd">${cd}</div>${e.note?`<p>${esc(e.note)}</p>`:""}</li>`;
 }
@@ -313,7 +305,6 @@ $("#list").addEventListener("click",e=>{
     if(t.done)toast("Completed",()=>{t.done=false;t.doneAt=0});}
   else if(act==="edit")openTask(S.tasks.find(t=>t.id===id));
   else if(act==="editev")openEvent(S.events.find(x=>x.id===id));
-  else if(act==="gonext"){S.tab="events";S.showDone=false;save();render();window.scrollTo(0,0)}
   else if(act==="showdone"){S.showDone=!S.showDone;save();render()}
   else if(act==="cleardone"){
     const hit=t=>t.done&&(S.tab==="all"||t.list===S.tab);
@@ -329,12 +320,12 @@ function openSheet(html){$("#sheetBody").innerHTML=html;document.body.classList.
 function closeSheet(){document.body.classList.remove("open");document.activeElement?.blur()}
 $("#scrim").addEventListener("click",closeSheet);
 
-const timeBox=(id,v)=>`<div class="tm"><input type="time" id="${id}" value="${esc(v)}" aria-label="Time (24-hour)"><button type="button" class="tx0" data-clr="${id}" aria-label="Clear time"${v?"":" hidden"}>×</button></div>`;
+const timeBox=(id,v)=>`<div class="tm"><input type="time" id="${id}" value="${esc(v)}" aria-label="Time"><button type="button" class="tx0" data-clr="${id}" aria-label="Clear time"${v?"":" hidden"}>×</button></div>`;
 function dateFields(k,w,one){const r=!!w.b;
   return `<div class="seg" id="${k}Seg" data-one="${one}"><button type="button" data-m="1" aria-pressed="${!r}">One day</button><button type="button" data-m="2" aria-pressed="${r}">Date range</button></div>
     <div class="f"><span id="${k}AL">${r?"From":one}</span><div class="dtrow"><input type="date" id="${k}A" value="${esc(w.a)}" aria-label="Date">${timeBox(k+"AT",w.at)}</div></div>
     <div class="f" id="${k}BF"${r?"":" hidden"}><span>To</span><div class="dtrow"><input type="date" id="${k}B" value="${esc(w.b)}" aria-label="End date">${timeBox(k+"BT",w.bt)}</div></div>
-    <p class="hint">Time is optional and shows in 24-hour format.</p>`}
+    <p class="hint">Time is optional.</p>`}
 function wireDates(k){const seg=$("#"+k+"Seg"),one=seg.dataset.one;
   seg.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const r=b.dataset.m==="2";
     seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
