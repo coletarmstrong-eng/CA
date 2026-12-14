@@ -13,11 +13,13 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Geist";src:url(fonts/geist-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#8a8a8e;--faint:#3a3a3c;--line:#1c1c1e;--card:#111113;--red:#ff453a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Geist",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{font:inherit;font-size:17px;color:var(--ink);background:none;border:0;outline:0}
@@ -97,6 +99,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .row button{flex:1;height:50px;border-radius:14px;background:var(--card);font-weight:600;font-size:16px}
 .row .pri{background:var(--ink);color:#000}
 .row .del{color:var(--red)}
+.rem{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;margin-top:14px;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opts button{height:50px;border-radius:14px;background:var(--card);text-align:left;padding:0 16px;font-size:16px}
 .hint{color:var(--dim);font-size:13px;margin:10px 0 0}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1c1c1e;border-radius:14px;padding:0 6px 0 16px;display:flex;align-items:center;gap:8px;font-size:15px;opacity:0;pointer-events:none;transition:.2s;z-index:8;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -107,16 +112,14 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .seg button[aria-pressed=true]{background:#2c2c2e;color:var(--ink)}
 .f[hidden]{display:none}
 /* launch animation */
-#splash{position:fixed;inset:0;background:#000;z-index:50;display:grid;place-items:center;animation:sOut .45s cubic-bezier(.6,0,.2,1) 1.15s forwards}
-#splash svg{width:min(56vw,260px);overflow:visible;animation:sZoom .45s cubic-bezier(.6,0,.2,1) 1.15s forwards}
-#splash text{font:600 100px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",system-ui,sans-serif;letter-spacing:-2px;fill:#fff;fill-opacity:0;stroke:#fff;stroke-width:1.4;stroke-dasharray:420;stroke-dashoffset:420;
-  animation:sDraw .7s cubic-bezier(.4,0,.2,1) forwards,sFill .35s ease .6s forwards}
-#splash text+text{animation-delay:.12s,.72s}
+#splash{position:fixed;inset:0;background:#000;z-index:50;display:grid;place-items:center;animation:sOut .45s cubic-bezier(.6,0,.2,1) 1.2s forwards}
+#splash svg{width:min(52vw,230px);overflow:visible;animation:sZoom .45s cubic-bezier(.6,0,.2,1) 1.2s forwards}
+#splash path{fill:none;stroke:#fff;stroke-width:10;stroke-linejoin:miter;stroke-miterlimit:20;stroke-dasharray:1;stroke-dashoffset:1;animation:sDraw .7s cubic-bezier(.65,0,.35,1) forwards}
+#splash .a1{animation-delay:.18s}#splash .a2{animation-delay:.5s;animation-duration:.35s}
 body.boot header,body.boot nav,body.boot main,body.boot #bar{opacity:0;transform:translateY(14px)}
 body.ready header,body.ready nav,body.ready main,body.ready #bar{transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
 body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 @keyframes sDraw{to{stroke-dashoffset:0}}
-@keyframes sFill{to{fill-opacity:1;stroke-opacity:0}}
 @keyframes sZoom{to{transform:scale(1.35);filter:blur(6px)}}
 @keyframes sOut{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#splash{display:none}}
@@ -129,7 +132,8 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 </header>
 <nav id="tabs" role="tablist"></nav>
 <main id="list"></main>
-<div id="splash" aria-hidden="true"><svg viewBox="0 0 160 100"><text x="2" y="86">C</text><text x="80" y="86">A</text></svg></div>
+<div id="splash" aria-hidden="true"><svg viewBox="2 2 190 110"><clipPath id="ck"><rect x="100" y="-20" width="100" height="125"/></clipPath>
+<path pathLength="1" d="M88.5 27.5A45 45 0 1 0 88.5 87.5"/><g clip-path="url(#ck)"><path class="a1" pathLength="1" d="M114.4 114.6L150 11.5L185.6 114.6"/><path class="a2" pathLength="1" d="M126 77H174"/></g></svg></div>
 
 <div id="bar">
   <form id="add" autocomplete="off">
@@ -343,18 +347,52 @@ function readDates(k){
   if(b&&(b<a||(b===a&&(!bt||(t&&bt<=t))))){b="";bt=""}
   return{a,at:t,b,bt};
 }
+// calendar reminders: build an .ics file the iPhone Calendar can add
+const icsD=d=>d.replace(/-/g,"");
+const icsT=(d,t)=>icsD(d)+"T"+t.replace(":","")+"00";
+const plus=(d,n)=>{const x=parse(d);x.setDate(x.getDate()+n);return x.getFullYear()+String(x.getMonth()+1).padStart(2,"0")+String(x.getDate()).padStart(2,"0")};
+const icsEsc=v=>String(v||"").replace(/\\/g,"\\\\").replace(/[;,]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+const loc=x=>{const p=n=>String(n).padStart(2,"0");return x.getFullYear()+p(x.getMonth()+1)+p(x.getDate())+"T"+p(x.getHours())+p(x.getMinutes())+"00"};
+function remind(id,title,w,note){
+  if(!w.a){toast("Set a date first");return}
+  const timed=!!w.at;
+  const opts=timed?[["At the time","-PT0M"],["10 minutes before","-PT10M"],["30 minutes before","-PT30M"],["1 hour before","-PT1H"],["1 day before","-P1D"]]
+    :[["9am that day","PT9H"],["9am the day before","-PT15H"],["9am a week before","-P6DT15H"]];
+  openSheet(`<h2>Remind me</h2><p class="hint" style="margin:0 0 6px">Adds this to your iPhone Calendar with an alert. ${timed?"":"No time is set, so it goes in as an all-day item."}</p>
+    <div class="opts" id="rOpts">${opts.map(([n,v])=>`<button data-v="${v}">${n}</button>`).join("")}</div>
+    <div class="row"><button id="rX">Cancel</button></div>`);
+  $("#rX").onclick=closeSheet;
+  $("#rOpts").onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;
+    let st,en;
+    if(timed){const s0=at(w.a,w.at);st="DTSTART:"+icsT(w.a,w.at);
+      const e0=w.b?at(w.b,w.bt||w.at):w.bt?at(w.a,w.bt):new Date(s0.getTime()+36e5);
+      en="DTEND:"+loc(e0>s0?e0:new Date(s0.getTime()+36e5))}
+    else{st="DTSTART;VALUE=DATE:"+icsD(w.a);en="DTEND;VALUE=DATE:"+plus(w.b||w.a,1)}
+    const txt=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//CA//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT",
+      "UID:"+id+"@ca","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",st,en,
+      "SUMMARY:"+icsEsc(title),note?"DESCRIPTION:"+icsEsc(note):"",
+      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(title),"TRIGGER:"+b.dataset.v,"END:VALARM",
+      "END:VEVENT","END:VCALENDAR"].filter(Boolean).join("\r\n");
+    const url=URL.createObjectURL(new Blob([txt],{type:"text/calendar"}));
+    const a=document.createElement("a");a.href=url;a.download=(title.replace(/[^\w ]+/g,"").trim()||"reminder")+".ics";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    closeSheet();
+  };
+}
 function openTask(t){
   let list=t.list;
   openSheet(`<h2>Edit task</h2>
     <label class="f"><span>Task</span><input id="eText" value="${esc(t.text)}"></label>
     ${dateFields("e",tW(t),"Due")}
     <div class="chips" id="eList">${TASK_LISTS.map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
+    <button class="rem" id="eRem">Remind me</button>
     <div class="row"><button class="del" id="eDel">Delete</button><button class="pri" id="eSave">Save</button></div>`);
   wireDates("e");
   $("#eList").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;list=b.dataset.l;
     $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");
     Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list});save();closeSheet();render()};
+  $("#eRem").onclick=()=>{const v=$("#eText").value.trim()||t.text;remind(t.id,v,readDates("e"),L(list)[1])};
   $("#eDel").onclick=()=>{const i=S.tasks.indexOf(t);S.tasks.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.tasks.splice(i,0,t))};
 }
 function openEvent(ev){
@@ -364,6 +402,7 @@ function openEvent(ev){
     ${dateFields("v",eW(ev),"Date")}
     <label class="f"><span>Notes</span><textarea id="vN" placeholder="Flight, hotel, things to pack">${esc(ev.note)}</textarea></label>
     <p class="hint" id="vErr"></p>
+    <button class="rem" id="vRem">Remind me</button>
     <div class="row">${isNew?`<button id="vX">Cancel</button>`:`<button class="del" id="vDel">Delete</button>`}<button class="pri" id="vS">Save</button></div>`);
   wireDates("v");
   $("#vS").onclick=()=>{
@@ -373,6 +412,7 @@ function openEvent(ev){
     if(isNew){ev.id=uid();S.events.push(ev)}
     save();closeSheet();render();
   };
+  $("#vRem").onclick=()=>remind(ev.id||uid(),$("#vT").value.trim()||"Event",readDates("v"),$("#vN").value.trim());
   if(isNew)$("#vX").onclick=closeSheet;
   else $("#vDel").onclick=()=>{const i=S.events.indexOf(ev);S.events.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.events.splice(i,0,ev))};
 }
@@ -380,7 +420,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.14 · 6. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
@@ -409,9 +449,14 @@ render();
  const done=()=>{if(!sp.isConnected)return;document.body.classList.add("ready");document.body.classList.remove("boot");
    sp.style.animation="sOut .3s ease forwards";setTimeout(()=>sp.remove(),320)};
  if(matchMedia("(prefers-reduced-motion: reduce)").matches){sp.remove();document.body.classList.remove("boot")}
- else{setTimeout(()=>{document.body.classList.add("ready");document.body.classList.remove("boot")},1250);
-   setTimeout(()=>sp.remove(),1650);sp.addEventListener("click",done)}}
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+ else{setTimeout(()=>{document.body.classList.add("ready");document.body.classList.remove("boot")},1300);
+   setTimeout(()=>sp.remove(),1700);sp.addEventListener("click",done)}}
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+}
 }
 </script>
 </body>
