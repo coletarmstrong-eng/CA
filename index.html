@@ -19,7 +19,7 @@
 :root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#8a8a8e;--faint:#3a3a3c;--line:#1c1c1e;--card:#111113;--red:#ff453a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Geist",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
+body{margin:0;background:#000;color:var(--ink);font:17px/1.4 "Geist",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{font:inherit;font-size:17px;color:var(--ink);background:none;border:0;outline:0}
@@ -28,7 +28,10 @@ header{padding:18px 20px 6px;display:flex;align-items:flex-end;justify-content:s
 #today{color:var(--dim);font-size:14px}
 h1{margin:2px 0 0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 #more{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);font-size:22px;letter-spacing:1px;margin-right:-10px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:2}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:0;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:2}
+/* faded photo behind everything */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,.9) 100%),url(bg.jpg) 50% 60%/cover no-repeat;opacity:.9;pointer-events:none}
+header,main{position:relative}
 nav::-webkit-scrollbar{display:none}
 nav button{flex:none;height:36px;padding:0 15px;border-radius:18px;color:var(--dim);font-size:15px;font-weight:500;border:1px solid var(--line)}
 nav button::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:1px}
@@ -73,7 +76,7 @@ li.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-i
 .ev.past{opacity:.45}
 .ev p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);font-size:14px;white-space:pre-wrap}
 /* add bar */
-#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 22%);z-index:3}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.85) 30%);z-index:3}
 #add{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px 4px 4px 18px;max-width:700px;margin:0 auto}
 #add input[type=text]{flex:1;height:44px}
 #add input::placeholder{color:var(--dim)}
@@ -437,7 +440,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.14 · 8. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.16 · 9. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
