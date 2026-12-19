@@ -28,7 +28,11 @@ header{padding:18px 20px 6px;display:flex;align-items:flex-end;justify-content:s
 #today{color:var(--dim);font-size:14px}
 h1{margin:2px 0 0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 #more{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);font-size:22px;letter-spacing:1px;margin-right:-10px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:0;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:2}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:calc(env(safe-area-inset-top) + 4px);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:2}
+/* year progress: pinned to the top, fills as the year goes on */
+#yr{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 4px);background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:6}
+#yr::before{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,122,31,.16)}
+#yr i{position:absolute;left:0;bottom:0;height:4px;width:0;background:#ff7a1f;border-radius:0 2px 2px 0;box-shadow:0 0 10px rgba(255,122,31,.45);transition:width .8s cubic-bezier(.2,.8,.2,1)}
 /* faded photo behind everything */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,.9) 100%),url(bg.jpg) 50% 60%/cover no-repeat;opacity:.9;pointer-events:none}
 header,main{position:relative}
@@ -130,6 +134,7 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 </style>
 </head>
 <body class="boot">
+<div id="yr" role="progressbar" aria-label="How far through the year we are" aria-valuemin="0" aria-valuemax="100"><i></i></div>
 <header>
   <div><div id="today"></div><h1 id="title">All</h1></div>
   <button id="more" aria-label="Backup and settings">···</button>
@@ -440,7 +445,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.16 · 11. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.19 · 12. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
@@ -461,8 +466,12 @@ let tt,undoFn;
 function toast(msg,fn){undoFn=fn;$("#toastMsg").textContent=msg;$("#toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("#toast").classList.remove("on"),4000)}
 $("#undo").addEventListener("click",()=>{if(undoFn){undoFn();undoFn=null;save();render()}$("#toast").classList.remove("on")});
 
+// year progress
+function year(){const n=new Date(),a=new Date(n.getFullYear(),0,1),b=new Date(n.getFullYear()+1,0,1);
+  const pct=(n-a)/(b-a)*100;$("#yr i").style.width=pct.toFixed(3)+"%";$("#yr").setAttribute("aria-valuenow",Math.round(pct))}
+year();setInterval(year,6e5);
 // refresh at midnight / when reopened
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();year()}});
 
 render();
 {const sp=$("#splash");
