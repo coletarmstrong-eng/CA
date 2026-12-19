@@ -28,7 +28,7 @@ header{padding:18px 20px 6px;display:flex;align-items:flex-end;justify-content:s
 #today{color:var(--dim);font-size:14px}
 h1{margin:2px 0 0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 #more{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);font-size:22px;letter-spacing:1px;margin-right:-10px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:calc(env(safe-area-inset-top) + 4px);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);z-index:2}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:calc(env(safe-area-inset-top) + 4px);background:#000;z-index:2}
 /* year progress: pinned to the top, fills as the year goes on */
 #yr{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 4px);background:#000;z-index:6}
 #yr::before{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,122,31,.16)}
@@ -445,7 +445,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.19 · 13. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.19 · 14. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
