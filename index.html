@@ -18,9 +18,9 @@
 @font-face{font-family:"Geist";src:url(fonts/geist-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#8a8a8e;--faint:#3a3a3c;--line:#1c1c1e;--card:#111113;--red:#ff453a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{height:100%}body{min-height:100%}
 body{margin:0;background:#000;color:var(--ink);font:17px/1.4 "Geist",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
-  padding:calc(env(safe-area-inset-top) + 14px) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,textarea{font:inherit;font-size:17px;color:var(--ink);background:none;border:0;outline:0}
 button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:8px}
@@ -28,11 +28,14 @@ header{padding:18px 20px 6px;display:flex;align-items:flex-end;justify-content:s
 #today{color:var(--dim);font-size:14px}
 h1{margin:2px 0 0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 #more{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);font-size:22px;letter-spacing:1px;margin-right:-10px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 10px;scrollbar-width:none;position:sticky;top:calc(env(safe-area-inset-top) + 18px);background:#000;z-index:2}
+nav{display:flex;gap:6px;overflow-x:auto;padding:12px 20px 12px;scrollbar-width:none}
+#stick{position:sticky;top:env(safe-area-inset-top);background:#000;z-index:2}
 /* year progress: pinned to the top, fills as the year goes on */
-#yr{position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 18px);background:#000;z-index:6}
-#yr::before{content:"";position:absolute;left:0;right:0;bottom:6px;height:4px;background:#1f1f1f}
-#yr i{position:absolute;left:0;bottom:6px;height:4px;width:0;background:#ff7a1f;}
+/* status bar cover, so scrolled items never sit under the clock */
+#sb{position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#000;z-index:6}
+/* year progress: a plain solid line under the tabs, part of the same sticky block */
+#yr{height:4px;background:#262626}
+#yr i{display:block;height:4px;width:0;background:#ff7a1f}
 /* faded photo behind everything */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,.9) 100%),url(bg.jpg) 50% 60%/cover no-repeat;opacity:.9;pointer-events:none}
 header,main{position:relative}
@@ -124,9 +127,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 #splash svg{width:min(52vw,230px);overflow:visible;animation:sZoom .45s cubic-bezier(.6,0,.2,1) 1.2s forwards}
 #splash path{fill:none;stroke:#fff;stroke-width:10;stroke-linejoin:miter;stroke-miterlimit:20;stroke-dasharray:1;stroke-dashoffset:1;animation:sDraw .7s cubic-bezier(.65,0,.35,1) forwards}
 #splash .a1{animation-delay:.18s}#splash .a2{animation-delay:.5s;animation-duration:.35s}
-body.boot header,body.boot nav,body.boot main,body.boot #bar{opacity:0;transform:translateY(14px)}
-body.ready header,body.ready nav,body.ready main,body.ready #bar{transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
-body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
+body.boot header,body.boot #stick,body.boot main,body.boot #bar{opacity:0;transform:translateY(14px)}
+body.ready header,body.ready #stick,body.ready main,body.ready #bar{transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
+body.ready #stick{transition-delay:.05s}body.ready main{transition-delay:.1s}
 @keyframes sDraw{to{stroke-dashoffset:0}}
 @keyframes sZoom{to{transform:scale(1.35);filter:blur(6px)}}
 @keyframes sOut{to{opacity:0;visibility:hidden}}
@@ -134,12 +137,12 @@ body.ready nav{transition-delay:.05s}body.ready main{transition-delay:.1s}
 </style>
 </head>
 <body class="boot">
-<div id="yr" role="progressbar" aria-label="How far through the year we are" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+<div id="sb"></div>
 <header>
   <div><div id="today"></div><h1 id="title">All</h1></div>
   <button id="more" aria-label="Backup and settings">···</button>
 </header>
-<nav id="tabs" role="tablist"></nav>
+<div id="stick"><nav id="tabs" role="tablist"></nav><div id="yr" role="progressbar" aria-label="How far through the year we are" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
 <main id="list"></main>
 <div id="splash" aria-hidden="true"><svg viewBox="2 2 190 110"><clipPath id="ck"><rect x="100" y="-20" width="100" height="125"/></clipPath>
 <path pathLength="1" d="M88.5 27.5A45 45 0 1 0 88.5 87.5"/><g clip-path="url(#ck)"><path class="a1" pathLength="1" d="M114.4 114.6L150 11.5L185.6 114.6"/><path class="a2" pathLength="1" d="M126 77H174"/></g></svg></div>
@@ -445,7 +448,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.19 · 17. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.24 · 18. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
