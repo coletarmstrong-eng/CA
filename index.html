@@ -171,7 +171,8 @@ body.ready #stick{transition-delay:.05s}body.ready main{transition-delay:.1s}
 
 <script>
 {
-const LISTS=[["all","All","#ffc78f","#000"],["personal","Personal","#ffa040","#000"],["life","Life","#ff7a1f","#000"],["friends","Friends","#ff5533","#000"],["work","Work","#e8302f","#fff"],["purchasing","Purchasing","#c2410c","#fff"],["events","Events","#b81d2a","#fff"]];
+const LISTS=[["all","All","#ffc78f","#000"],["personal","Personal","#ffa040","#000"],["life","Life","#ff7a1f","#000"],["friends","Friends","#ff5533","#000"],["work","Work","#e8302f","#fff"],["events","Events","#b81d2a","#fff"],["purchasing","Purchasing","#c2410c","#fff"]];
+const inAll=t=>t.list!=="purchasing";
 const SUBS=[["home","Home"],["personal","Personal"],["wants","Wants"]];
 const subName=k=>(SUBS.find(x=>x[0]===k)||SUBS[1])[1];
 const money=n=>n==null||n===""||isNaN(n)?"":Number(n).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:Number(n)%1?2:0});
@@ -230,7 +231,7 @@ function render(){
   $("#title").textContent=L(tab)[1];
   document.documentElement.style.setProperty("--acc",L(tab)[2]);
   $("#tabs").innerHTML=LISTS.map(([k,n,c,fg])=>{
-    const cnt=k==="events"?S.events.filter(upcoming).length:S.tasks.filter(t=>(k==="all"||t.list===k)&&!t.done).length;
+    const cnt=k==="events"?S.events.filter(upcoming).length:S.tasks.filter(t=>(k==="all"?inAll(t):t.list===k)&&!t.done).length;
     return `<button role="tab" data-tab="${k}" aria-selected="${k===tab}" style="--c:${c};--fg:${fg}">${n}${cnt?`<span class="n">${cnt}</span>`:""}</button>`}).join("");
   $("#addText").placeholder=tab==="events"?"Add an event":tab==="all"?"Add something":"Add to "+L(tab)[1].toLowerCase();
   tab==="events"?renderEvents():tab==="all"?renderAll():tab==="purchasing"?renderBuy():renderTasks(tab);
@@ -265,12 +266,12 @@ function renderBuy(){
   $("#list").innerHTML=h+doneBlock(done,false,"bought");
 }
 function renderAll(){
-  const open=S.tasks.filter(t=>!t.done).sort(byWhen),done=S.tasks.filter(t=>t.done);
+  const open=S.tasks.filter(t=>!t.done&&inAll(t)).sort(byWhen),done=S.tasks.filter(t=>t.done&&inAll(t));
   const ev=S.events.filter(upcoming).sort((a,b)=>sortKey(eW(a))<sortKey(eW(b))?-1:1);
   let h="";
   if(ev.length)h+=`<div class="hd">Upcoming events</div><ul>${ev.map((e,i)=>evRow(e,i===0,true)).join("")}</ul>`;
   h+=open.length?`${ev.length?`<div class="hd">Tasks</div>`:""}<ul>${open.map(t=>taskRow(t,true)).join("")}</ul>`
-    :`<div class="empty">${S.tasks.length||S.events.length?"All caught up.":"Everything you add shows up here."}</div>`;
+    :`<div class="empty">${S.tasks.some(inAll)||S.events.length?"All caught up.":"Everything you add shows up here."}</div>`;
   $("#list").innerHTML=h+doneBlock(done,true);
 }
 function evRow(e,next,showTag){
@@ -330,7 +331,7 @@ $("#add").addEventListener("submit",e=>{
   if(S.tab==="all"){
     addText.blur();
     openSheet(`<h2>Add to which list?</h2><p class="hint" style="margin:0">${esc(text)}</p>
-      <div class="chips" id="pick">${LISTS.filter(l=>l[0]!=="all").map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot">${n}</button>`).join("")}</div>`);
+      <div class="chips" id="pick">${LISTS.filter(l=>l[0]!=="all"&&l[0]!=="purchasing").map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot">${n}</button>`).join("")}</div>`);
     $("#pick").onclick=ev=>{const b=ev.target.closest("[data-l]");if(!b)return;closeSheet();addTo(b.dataset.l,text,w);
       if(b.dataset.l!=="events"&&b.dataset.l!=="purchasing")toast("Added to "+L(b.dataset.l)[1])};
     return;
@@ -361,7 +362,7 @@ $("#list").addEventListener("click",e=>{
   else if(act==="editev")openEvent(S.events.find(x=>x.id===id));
   else if(act==="showdone"){S.showDone=!S.showDone;save();render()}
   else if(act==="cleardone"){
-    const hit=t=>t.done&&(S.tab==="all"||t.list===S.tab);
+    const hit=t=>t.done&&(S.tab==="all"?inAll(t):t.list===S.tab);
     const gone=S.tasks.filter(hit);
     S.tasks=S.tasks.filter(t=>!hit(t));save();render();
     toast(`Cleared ${gone.length}`,()=>S.tasks.push(...gone));
@@ -481,7 +482,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.26 · 19. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.26 · 20. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
