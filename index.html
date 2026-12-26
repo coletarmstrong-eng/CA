@@ -59,6 +59,13 @@ li.done .tx{color:var(--dim);text-decoration:line-through;text-decoration-color:
 .due{display:block;font-size:13px;color:var(--dim);margin-top:2px}
 .due .late{color:var(--red)}
 .rep{color:var(--dim)}
+.div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:26px 0 0;padding-bottom:8px;border-bottom:1px solid #3a2a22}
+.div:first-child{margin-top:8px}
+.div b{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.div span{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.none{color:var(--faint);font-size:15px;margin:12px 0 0}
+.pr{flex:none;color:var(--ink);font-variant-numeric:tabular-nums;padding-top:1px}
+#eBuy[hidden]{display:none}
 .tag{color:color-mix(in srgb,var(--c) 78%,#fff);font-weight:500}
 .hd{color:var(--dim);font-size:13px;font-weight:600;margin:18px 0 0}
 .dtrow{display:flex;gap:10px;align-items:center}
@@ -164,7 +171,10 @@ body.ready #stick{transition-delay:.05s}body.ready main{transition-delay:.1s}
 
 <script>
 {
-const LISTS=[["all","All","#ffc78f","#000"],["personal","Personal","#ffa040","#000"],["life","Life","#ff7a1f","#000"],["friends","Friends","#ff5533","#000"],["work","Work","#e8302f","#fff"],["events","Events","#b81d2a","#fff"]];
+const LISTS=[["all","All","#ffc78f","#000"],["personal","Personal","#ffa040","#000"],["life","Life","#ff7a1f","#000"],["friends","Friends","#ff5533","#000"],["work","Work","#e8302f","#fff"],["purchasing","Purchasing","#c2410c","#fff"],["events","Events","#b81d2a","#fff"]];
+const SUBS=[["home","Home"],["personal","Personal"],["wants","Wants"]];
+const subName=k=>(SUBS.find(x=>x[0]===k)||SUBS[1])[1];
+const money=n=>n==null||n===""||isNaN(n)?"":Number(n).toLocaleString(undefined,{style:"currency",currency:"USD",maximumFractionDigits:Number(n)%1?2:0});
 const TASK_LISTS=LISTS.filter(l=>l[0]!=="all"&&l[0]!=="events");
 const L=k=>LISTS.find(l=>l[0]===k)||LISTS[1];
 const KEY="ca.v1";
@@ -212,7 +222,7 @@ const tW=t=>({a:t.due||"",at:t.dueTime||"",b:t.dueEnd||"",bt:t.dueEndTime||""});
 const eW=e=>({a:e.date||"",at:e.time||"",b:e.end||"",bt:e.endTime||""});
 const sortKey=w=>(w.a||"9999-99-99")+(w.at||"99:99");
 const upcoming=e=>!isLate(eW(e));
-const tag=k=>`<span class="tag" style="--c:${L(k)[2]}">${L(k)[1]}</span>`;
+const tag=(k,sub)=>`<span class="tag" style="--c:${L(k)[2]}">${L(k)[1]}${k==="purchasing"?" · "+subName(sub):""}</span>`;
 
 function render(){
   $("#today").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
@@ -223,21 +233,21 @@ function render(){
     const cnt=k==="events"?S.events.filter(upcoming).length:S.tasks.filter(t=>(k==="all"||t.list===k)&&!t.done).length;
     return `<button role="tab" data-tab="${k}" aria-selected="${k===tab}" style="--c:${c};--fg:${fg}">${n}${cnt?`<span class="n">${cnt}</span>`:""}</button>`}).join("");
   $("#addText").placeholder=tab==="events"?"Add an event":tab==="all"?"Add something":"Add to "+L(tab)[1].toLowerCase();
-  tab==="events"?renderEvents():tab==="all"?renderAll():renderTasks(tab);
+  tab==="events"?renderEvents():tab==="all"?renderAll():tab==="purchasing"?renderBuy():renderTasks(tab);
   syncAdd();
 }
 
 function taskRow(t,showTag){
   const w=tW(t),late=!t.done&&isLate(w),lbl=whenLabel(w);
-  const meta=[showTag?tag(t.list):"",lbl?`<span class="${late?"late":""}">${lbl}</span>`:"",t.repeat?`<span class="rep">↻ ${repName(t.repeat)}</span>`:""].filter(Boolean).join(" · ");
+  const meta=[showTag?tag(t.list,t.sub):"",lbl?`<span class="${late?"late":""}">${lbl}</span>`:"",t.repeat?`<span class="rep">↻ ${repName(t.repeat)}</span>`:""].filter(Boolean).join(" · ");
   return `<li class="t${t.done?" done":""}" data-id="${t.id}" style="--c:${L(t.list)[2]}">
     <button class="ck" data-act="toggle" aria-label="${t.done?"Mark not done":"Mark done"}"></button>
-    <button class="tx" data-act="edit">${esc(t.text)}${meta?`<span class="due">${meta}</span>`:""}</button></li>`;
+    <button class="tx" data-act="edit">${esc(t.text)}${meta?`<span class="due">${meta}</span>`:""}</button>${t.list==="purchasing"&&money(t.price)?`<span class="pr">${money(t.price)}</span>`:""}</li>`;
 }
 const byWhen=(a,b)=>{const x=sortKey(tW(a)),y=sortKey(tW(b));return x<y?-1:x>y?1:a.created-b.created};
-function doneBlock(done,showTag){
+function doneBlock(done,showTag,word="completed"){
   if(!done.length)return"";
-  let h=`<div class="sec"><button data-act="showdone">${S.showDone?"Hide":"Show"} completed (${done.length})</button>${S.showDone?`<button data-act="cleardone">Clear</button>`:""}</div>`;
+  let h=`<div class="sec"><button data-act="showdone">${S.showDone?"Hide":"Show"} ${word} (${done.length})</button>${S.showDone?`<button data-act="cleardone">Clear</button>`:""}</div>`;
   if(S.showDone)h+=`<ul>${done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).map(t=>taskRow(t,showTag)).join("")}</ul>`;
   return h;
 }
@@ -245,6 +255,14 @@ function renderTasks(k){
   const all=S.tasks.filter(t=>t.list===k);
   const open=all.filter(t=>!t.done).sort(byWhen),done=all.filter(t=>t.done);
   $("#list").innerHTML=(open.length?`<ul>${open.map(t=>taskRow(t)).join("")}</ul>`:`<div class="empty">${done.length?"All done.":"Nothing here yet."}</div>`)+doneBlock(done);
+}
+function renderBuy(){
+  const all=S.tasks.filter(t=>t.list==="purchasing"),done=all.filter(t=>t.done);
+  const h=SUBS.map(([k,n])=>{const open=all.filter(t=>!t.done&&(t.sub||"personal")===k).sort(byWhen);
+    const sum=open.reduce((a,t)=>a+(Number(t.price)||0),0);
+    return `<div class="div"><b>${n}</b><span>${open.length?open.length+" item"+(open.length>1?"s":""):""}${sum?" · "+money(sum):""}</span></div>`+
+      (open.length?`<ul>${open.map(t=>taskRow(t)).join("")}</ul>`:`<p class="none">Nothing here yet.</p>`)}).join("");
+  $("#list").innerHTML=h+doneBlock(done,false,"bought");
 }
 function renderAll(){
   const open=S.tasks.filter(t=>!t.done).sort(byWhen),done=S.tasks.filter(t=>t.done);
@@ -293,9 +311,16 @@ $("#addDate").addEventListener("click",()=>{
   $("#wClr").onclick=()=>{pend={...NOW};closeSheet();syncAdd()};
   $("#wOk").onclick=()=>{const rep=readRep("w");pend=readDates("w");if(rep){pend.rep=rep;if(!pend.a)pend.a=todayStr()}closeSheet();syncAdd();addText.focus()};
 });
-function addTo(list,text,w){
+function pickSub(text,w){
+  openSheet(`<h2>Which section?</h2><p class="hint" style="margin:0">${esc(text)}</p>
+    <div class="chips" id="pickS">${SUBS.map(([k,n])=>`<button data-s="${k}">${n}</button>`).join("")}</div>`);
+  $("#pickS").onclick=ev=>{const b=ev.target.closest("[data-s]");if(!b)return;closeSheet();addTo("purchasing",text,w,b.dataset.s);
+    toast("Added to "+subName(b.dataset.s))};
+}
+function addTo(list,text,w,sub){
+  if(list==="purchasing"&&!sub){pickSub(text,w);return}
   if(list==="events"){openEvent({id:null,title:text,date:w.a,time:w.at,end:w.b,endTime:w.bt,note:""});return}
-  S.tasks.push({id:uid(),list,text,done:false,due:w.a,dueTime:w.at,dueEnd:w.b,dueEndTime:w.bt,repeat:w.rep||"",created:Date.now()});
+  S.tasks.push({id:uid(),list,text,done:false,due:w.a,dueTime:w.at,dueEnd:w.b,dueEndTime:w.bt,repeat:w.rep||"",...(list==="purchasing"?{sub}:{}),created:Date.now()});
   save();render();
 }
 $("#add").addEventListener("submit",e=>{
@@ -307,10 +332,10 @@ $("#add").addEventListener("submit",e=>{
     openSheet(`<h2>Add to which list?</h2><p class="hint" style="margin:0">${esc(text)}</p>
       <div class="chips" id="pick">${LISTS.filter(l=>l[0]!=="all").map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot">${n}</button>`).join("")}</div>`);
     $("#pick").onclick=ev=>{const b=ev.target.closest("[data-l]");if(!b)return;closeSheet();addTo(b.dataset.l,text,w);
-      if(b.dataset.l!=="events")toast("Added to "+L(b.dataset.l)[1])};
+      if(b.dataset.l!=="events"&&b.dataset.l!=="purchasing")toast("Added to "+L(b.dataset.l)[1])};
     return;
   }
-  if(S.tab==="events")addText.blur();
+  if(S.tab==="events"||S.tab==="purchasing")addText.blur();
   addTo(S.tab,text,w);
 });
 // keep focus for rapid entry
@@ -330,7 +355,7 @@ $("#list").addEventListener("click",e=>{
     let nx=null;
     if(t.done&&t.repeat&&!t.spawned){nx=nextOf(t);t.spawned=nx.id;S.tasks.push(nx)}
     save();if(navigator.vibrate)navigator.vibrate(8);render();
-    if(t.done)toast(nx?"Done · next one "+day(nx.due).replace(/^(Today|Tomorrow|Yesterday)$/,m=>m.toLowerCase()):"Completed",
+    if(t.done)toast(nx?"Done · next one "+day(nx.due).replace(/^(Today|Tomorrow|Yesterday)$/,m=>m.toLowerCase()):t.list==="purchasing"?"Bought":"Completed",
       ()=>{t.done=false;t.doneAt=0;if(nx){S.tasks=S.tasks.filter(x=>x.id!==nx.id);delete t.spawned}});}
   else if(act==="edit")openTask(S.tasks.find(t=>t.id===id));
   else if(act==="editev")openEvent(S.events.find(x=>x.id===id));
@@ -407,19 +432,27 @@ function remind(id,title,w,note){
   };
 }
 function openTask(t){
-  let list=t.list;
-  openSheet(`<h2>Edit task</h2>
-    <label class="f"><span>Task</span><input id="eText" value="${esc(t.text)}"></label>
+  let list=t.list,sub=t.sub||"personal";
+  openSheet(`<h2>${t.list==="purchasing"?"Edit item":"Edit task"}</h2>
+    <label class="f"><span>${t.list==="purchasing"?"Item":"Task"}</span><input id="eText" value="${esc(t.text)}"></label>
+    <div id="eBuy"${list==="purchasing"?"":" hidden"}>
+      <label class="f"><span>Price (optional)</span><input id="ePrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="$0" value="${esc(t.price??"")}"></label>
+      <div class="f"><span>Section</span><div class="chips" id="eSub">${SUBS.map(([k,n])=>`<button type="button" data-s="${k}" aria-pressed="${k===sub}">${n}</button>`).join("")}</div></div>
+    </div>
     ${dateFields("e",{...tW(t),rep:t.repeat||""},"Due")}
     <div class="chips" id="eList">${TASK_LISTS.map(([k,n,c])=>`<button data-l="${k}" style="--c:${c}" class="dot" aria-pressed="${k===list}">${n}</button>`).join("")}</div>
     <button class="rem" id="eRem">Remind me</button>
     <div class="row"><button class="del" id="eDel">Delete</button><button class="pri" id="eSave">Save</button></div>`);
   wireDates("e");
   $("#eList").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;list=b.dataset.l;
-    $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+    $("#eList").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#eBuy").hidden=list!=="purchasing"};
+  $("#eSub").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;sub=b.dataset.s;
+    $("#eSub").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))};
   $("#eSave").onclick=()=>{const v=$("#eText").value.trim();if(v)t.text=v;const d=readDates("e");
     const rep=readRep("e");if(rep&&!d.a)d.a=todayStr();
-    Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list,repeat:rep});save();closeSheet();render()};
+    const pv=$("#ePrice").value;
+    Object.assign(t,{due:d.a,dueTime:d.at,dueEnd:d.b,dueEndTime:d.bt,list,repeat:rep});
+    if(list==="purchasing"){t.sub=sub;t.price=pv===""?"":Math.max(0,Number(pv))}save();closeSheet();render()};
   $("#eRem").onclick=()=>{const v=$("#eText").value.trim()||t.text;remind(t.id,v,readDates("e"),L(list)[1])};
   $("#eDel").onclick=()=>{const i=S.tasks.indexOf(t);S.tasks.splice(i,1);save();closeSheet();render();toast("Deleted",()=>S.tasks.splice(i,0,t))};
 }
@@ -448,7 +481,7 @@ function openEvent(ev){
 // backup
 $("#more").addEventListener("click",()=>{
   openSheet(`<h2>Backup</h2>
-    <p class="hint" style="margin:0 0 12px">Version 2026.12.24 · 18. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
+    <p class="hint" style="margin:0 0 12px">Version 2026.12.26 · 19. Your data lives only on this phone. Copy a backup now and then and keep it in Notes.</p>
     <div class="row" style="margin-top:0"><button class="pri" id="bCopy">Copy backup</button></div>
     <label class="f" style="margin-top:14px"><span>Restore: paste a backup here</span><textarea id="bIn"></textarea></label>
     <p class="hint" id="bMsg"></p>
